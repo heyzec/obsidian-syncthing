@@ -1,0 +1,11 @@
+# Flakes
+.direnv/
+
+# NodeJS
+node_modules
+
+# Artifacts
+main.js
+
+# Obsidian state
+data.json
