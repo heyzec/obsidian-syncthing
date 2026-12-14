@@ -1,4 +1,4 @@
-import { App, PluginSettingTab, Setting } from 'obsidian';
+import { App, PluginSettingTab, SettingDefinitionItem } from 'obsidian';
 import MyPlugin from './main';
 
 /** The settings this plugin saves. */
@@ -21,23 +21,18 @@ export class SampleSettingTab extends PluginSettingTab {
 		this.plugin = plugin;
 	}
 
-	/** Builds the tab's content each time the user opens it. */
-	display(): void {
-		const { containerEl } = this;
-
-		containerEl.empty();
-
-		new Setting(containerEl)
-			.setName('Settings #1')
-			.setDesc("It's a secret")
-			.addText((text) =>
-				text
-					.setPlaceholder('Enter your secret')
-					.setValue(this.plugin.settings.mySetting)
-					.onChange(async (value) => {
-						this.plugin.settings.mySetting = value;
-						await this.plugin.saveSettings();
-					}),
-			);
+	/** Declares the tab's settings. Obsidian renders them and saves changes. */
+	getSettingDefinitions(): SettingDefinitionItem[] {
+		return [
+			{
+				name: 'Settings #1',
+				desc: "It's a secret",
+				control: {
+					type: 'text',
+					key: 'mySetting',
+					placeholder: 'Enter your secret',
+				},
+			},
+		];
 	}
 }
