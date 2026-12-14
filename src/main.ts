@@ -1,26 +1,59 @@
-import {
-	Editor,
-	MarkdownView,
-	MarkdownFileInfo,
-	Modal,
-	Notice,
-	Plugin,
-} from 'obsidian';
+import { Notice, Plugin } from 'obsidian';
 import {
 	DEFAULT_SETTINGS,
-	MyPluginSettings,
-	SampleSettingTab,
+	ObsidianSyncthingSettings,
+	ObsidianSyncthingTab,
 } from './settings';
-
-// Remember to rename these classes and interfaces!
 
 /**
  * The plugin's entry point. Obsidian creates one instance of this class
- * when the plugin is enabled and calls {@link MyPlugin.onload}.
+ * when the plugin is enabled and calls {@link ObsidianSyncthing.onload}.
  */
-export default class MyPlugin extends Plugin {
-	/** The current settings, loaded in {@link MyPlugin.onload}. */
-	settings!: MyPluginSettings;
+export default class ObsidianSyncthing extends Plugin {
+	/** The current settings, loaded in {@link ObsidianSyncthing.onload}. */
+	settings!: ObsidianSyncthingSettings;
+
+	async sync() {
+		const sharedFiles: string[] = [];
+
+		const files = this.app.vault.getFiles();
+
+		for (let i = 0; i < files.length; i++) {
+			const file = files[i];
+			if (file?.extension == 'md') {
+				const cache = this.app.metadataCache.getFileCache(file);
+				const properties = cache?.frontmatter;
+				const raw: unknown = properties?.tags;
+				const tags: unknown[] = Array.isArray(raw)
+					? raw
+					: typeof raw === 'string'
+						? [raw]
+						: [];
+				if (this.settings.tag && tags.includes(this.settings.tag)) {
+					sharedFiles.push(file.path);
+				}
+			}
+		}
+		const content = (await this.app.vault.adapter.exists(
+			this.settings.ignoreFile,
+		))
+			? await this.app.vault.adapter.read(this.settings.ignoreFile)
+			: '';
+		const current = content
+			.split(/\r?\n/)
+			.filter((line) => line.startsWith('!/'))
+			.map((line) => line.slice(2)); // strip !/
+		const previous = this.settings.keepStale ? current : [];
+		const combined = [...new Set([...sharedFiles, ...previous])].filter(
+			(p) => p !== '',
+		);
+		const newContent = combined.map((p) => `!/${p}`).join('\n');
+		await this.app.vault.adapter.write(
+			this.settings.ignoreFile,
+			newContent,
+		);
+		new Notice(`Refreshed ignore files (${combined.length} entries)`);
+	}
 
 	/**
 	 * Called when the plugin is enabled. Register commands, views and
@@ -30,70 +63,27 @@ export default class MyPlugin extends Plugin {
 	async onload() {
 		await this.loadSettings();
 
-		// This creates an icon in the left ribbon.
-		this.addRibbonIcon('dice', 'Sample', (_evt: MouseEvent) => {
-			// Called when the user clicks the icon.
-			new Notice('This is a notice!');
-		});
-
-		// This adds a status bar item to the bottom of the app. Does not work on mobile apps.
-		const statusBarItemEl = this.addStatusBarItem();
-		statusBarItemEl.setText('Status bar text');
-
-		// This adds a simple command that can be triggered anywhere
 		this.addCommand({
-			id: 'open-modal-simple',
-			name: 'Open modal (simple)',
+			id: 'refresh',
+			name: 'Refresh syncthing ignore files',
 			callback: () => {
-				new SampleModal(this.app).open();
+				void this.sync();
 			},
 		});
-		// This adds an editor command that can perform some operation on the current editor instance
-		this.addCommand({
-			id: 'replace-selected',
-			name: 'Replace selected content',
-			editorCallback: (
-				editor: Editor,
-				_ctx: MarkdownView | MarkdownFileInfo,
-			) => {
-				editor.replaceSelection('Sample editor command');
-			},
-		});
-		// This adds a complex command that can check whether the current state of the app allows execution of the command
-		this.addCommand({
-			id: 'open-modal-complex',
-			name: 'Open modal (complex)',
-			checkCallback: (checking: boolean) => {
-				// Conditions to check
-				const markdownView =
-					this.app.workspace.getActiveViewOfType(MarkdownView);
-				if (markdownView) {
-					// If checking is true, we're simply "checking" if the command can be run.
-					// If checking is false, then we want to actually perform the operation.
-					if (!checking) {
-						new SampleModal(this.app).open();
-					}
 
-					// This command will only show up in Command Palette when the check function returns true
-					return true;
-				}
-				return false;
-			},
-		});
+		// // Wait until the workspace layout is ready so it doesn't fire on startup
+		// this.app.workspace.onLayoutReady(() => {
+		// 	this.registerEvent(
+		// 		this.app.vault.on('modify', (file) => {
+		// 			if (file instanceof TFile) {
+		// 				// Your custom logic here
+		// 			}
+		// 		}),
+		// 	);
+		// });
 
 		// This adds a settings tab so the user can configure various aspects of the plugin
-		this.addSettingTab(new SampleSettingTab(this.app, this));
-
-		// If the plugin hooks up any global DOM events (on parts of the app that doesn't belong to this plugin)
-		// Using this function will automatically remove the event listener when this plugin is disabled.
-		this.registerDomEvent(activeDocument, 'click', (_evt: MouseEvent) => {
-			new Notice('Click');
-		});
-
-		// When registering intervals, this function will automatically clear the interval when the plugin is disabled.
-		this.registerInterval(
-			window.setInterval(() => console.log('setInterval'), 5 * 60 * 1000),
-		);
+		this.addSettingTab(new ObsidianSyncthingTab(this.app, this));
 	}
 
 	/**
@@ -110,25 +100,12 @@ export default class MyPlugin extends Plugin {
 		this.settings = Object.assign(
 			{},
 			DEFAULT_SETTINGS,
-			(await this.loadData()) as Partial<MyPluginSettings>,
+			(await this.loadData()) as Partial<ObsidianSyncthingSettings>,
 		);
 	}
 
 	/** Saves the current settings to the plugin's `data.json`. */
 	async saveSettings() {
 		await this.saveData(this.settings);
-	}
-}
-
-/** A modal that shows a short message, opened by the sample commands. */
-class SampleModal extends Modal {
-	onOpen() {
-		const { contentEl } = this;
-		contentEl.setText('Woah!');
-	}
-
-	onClose() {
-		const { contentEl } = this;
-		contentEl.empty();
 	}
 }

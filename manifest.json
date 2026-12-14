@@ -1,11 +1,9 @@
 {
-	"id": "sample-plugin",
-	"name": "Sample Plugin",
-	"version": "1.0.0",
+	"id": "syncthing-ignore",
+	"name": "Syncthing Ignore",
+	"version": "0.1.0",
 	"minAppVersion": "1.13.0",
-	"description": "Demonstrates some of the capabilities of the Obsidian API.",
-	"author": "Obsidian",
-	"authorUrl": "https://obsidian.md",
-	"fundingUrl": "https://obsidian.md/pricing",
+	"description": "Generates Syncthing .stignore files from MD file tags.",
+	"author": "heyzec",
 	"isDesktopOnly": false
 }
